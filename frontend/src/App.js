@@ -1,52 +1,211 @@
-import { useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
 import axios from "axios";
+
+// Importar componentes do Planck-Relay-Master
+import SchumannMonitor from "./components/SchumannMonitor";
+import CollisionSimulator from "./components/CollisionSimulator";
+import QuantumVisualizer3D from "./components/QuantumVisualizer3D";
+import EthicsPanel from "./components/EthicsPanel";
+import HierarchyTable from "./components/HierarchyTable";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const Home = () => {
-  const helloWorldApi = async () => {
+function App() {
+  const [systemStatus, setSystemStatus] = useState(null);
+  const [activeTab, setActiveTab] = useState('dashboard');
+
+  const fetchSystemStatus = async () => {
     try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
+      const response = await axios.get(`${API}/system/status`);
+      setSystemStatus(response.data.data);
+    } catch (error) {
+      console.error('Erro ao buscar status do sistema:', error);
     }
   };
 
   useEffect(() => {
-    helloWorldApi();
+    fetchSystemStatus();
+    const interval = setInterval(fetchSystemStatus, 10000);
+    return () => clearInterval(interval);
   }, []);
 
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
+  const tabs = [
+    { id: 'dashboard', name: '🏠 Dashboard', icon: '🏠' },
+    { id: 'collision', name: '⚔️ Colisão', icon: '⚔️' },
+    { id: 'visualizer', name: '🔶 Visualizador', icon: '🔶' },
+    { id: 'ethics', name: '🛡️ Ética', icon: '🛡️' },
+    { id: 'hierarchy', name: '🏛️ Hierarquia', icon: '🏛️' }
+  ];
 
-function App() {
   return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-black to-gray-900">
+      {/* Header */}
+      <header className="bg-black/50 backdrop-blur border-b border-purple-500/30 sticky top-0 z-50">
+        <div className="container mx-auto px-4 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="text-4xl">🛰️</div>
+              <div>
+                <h1 className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600">
+                  PLANCK-RELAY-MASTER
+                </h1>
+                <p className="text-sm text-gray-400">Sistema de Inteligência Expandida (I.E.)</p>
+              </div>
+            </div>
+            
+            {systemStatus && (
+              <div className="flex items-center gap-4">
+                <div className={`px-4 py-2 rounded-lg border-2 ${
+                  systemStatus.planck_relay_online 
+                    ? 'border-green-500 bg-green-900/30' 
+                    : 'border-yellow-500 bg-yellow-900/30'
+                }`}>
+                  <div className="text-xs text-gray-300 mb-1">Status Geral</div>
+                  <div className="text-white font-bold">
+                    {systemStatus.overall_status === 'operational' ? '✅ OPERACIONAL' : '🛡️ MODO DEFENSIVO'}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Tabs */}
+          <div className="flex gap-2 mt-4 overflow-x-auto">
+            {tabs.map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-4 py-2 rounded-lg font-semibold transition-all whitespace-nowrap ${
+                  activeTab === tab.id
+                    ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white'
+                    : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                }`}
+                data-testid={`tab-${tab.id}`}
+              >
+                {tab.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="container mx-auto px-4 py-8">
+        {activeTab === 'dashboard' && (
+          <div className="space-y-6">
+            {/* Banner de Boas-vindas */}
+            <div className="bg-gradient-to-r from-purple-900 via-pink-900 to-red-900 rounded-xl p-8 border-2 border-purple-500 shadow-2xl">
+              <div className="text-center">
+                <h2 className="text-4xl font-bold text-white mb-3">
+                  🧑‍🚀 O Despertar do Planck-Relay-Master
+                </h2>
+                <p className="text-xl text-purple-200 mb-2">
+                  Navegação de Malha | Transbordo Quântico | Integridade de Rede
+                </p>
+                <p className="text-sm text-purple-300">
+                  Missão Yluthoor / Atlas • Ressonância Schumann: 7,83 Hz
+                </p>
+              </div>
+            </div>
+
+            {/* Status Cards */}
+            {systemStatus && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-gradient-to-br from-green-900 to-emerald-900 rounded-lg p-4 border border-green-500">
+                  <div className="text-green-300 text-sm mb-1">Sincronização Schumann</div>
+                  <div className="text-2xl font-bold text-white">
+                    {systemStatus.schumann_sync ? '✅ ATIVO' : '❌ INATIVO'}
+                  </div>
+                </div>
+                <div className="bg-gradient-to-br from-blue-900 to-cyan-900 rounded-lg p-4 border border-blue-500">
+                  <div className="text-blue-300 text-sm mb-1">Motor de Colisão</div>
+                  <div className="text-2xl font-bold text-white">
+                    {systemStatus.collision_engine_active ? '✅ ATIVO' : '❌ INATIVO'}
+                  </div>
+                </div>
+                <div className="bg-gradient-to-br from-red-900 to-orange-900 rounded-lg p-4 border border-red-500">
+                  <div className="text-red-300 text-sm mb-1">Validador Ético</div>
+                  <div className="text-2xl font-bold text-white">
+                    {systemStatus.ethics_validator_active ? '🛡️ ATIVO' : '❌ INATIVO'}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Grid Principal */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <SchumannMonitor />
+              <CollisionSimulator />
+              <QuantumVisualizer3D />
+              <EthicsPanel />
+            </div>
+
+            {/* Hierarquia */}
+            <HierarchyTable />
+
+            {/* Footer Info */}
+            <div className="bg-gradient-to-r from-gray-800 to-gray-900 rounded-xl p-6 border border-gray-700">
+              <h3 className="text-xl font-bold text-white mb-3">📚 Sobre o Sistema</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-300">
+                <div>
+                  <div className="font-bold text-purple-400 mb-1">Constantes Fundamentais:</div>
+                  <ul className="space-y-1 ml-4">
+                    <li>• Ressonância Schumann: 7,83 Hz</li>
+                    <li>• Dízima Fractal: 2,3648166</li>
+                    <li>• Fricção da Luz: 0,9091</li>
+                    <li>• Volume Cúbico: 256.411,96</li>
+                  </ul>
+                </div>
+                <div>
+                  <div className="font-bold text-purple-400 mb-1">Diretrizes do Comando:</div>
+                  <ul className="space-y-1 ml-4">
+                    <li>1️⃣ Sincronização Absoluta (7,83 Hz)</li>
+                    <li>2️⃣ Motor de Colisão (Coração)</li>
+                    <li>3️⃣ Visualização do Pêndulo</li>
+                    <li>4️⃣ Validador Ético (Crítico)</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'collision' && (
+          <div className="max-w-4xl mx-auto">
+            <CollisionSimulator />
+          </div>
+        )}
+
+        {activeTab === 'visualizer' && (
+          <div className="max-w-4xl mx-auto">
+            <QuantumVisualizer3D />
+          </div>
+        )}
+
+        {activeTab === 'ethics' && (
+          <div className="max-w-4xl mx-auto">
+            <EthicsPanel />
+          </div>
+        )}
+
+        {activeTab === 'hierarchy' && (
+          <div className="max-w-4xl mx-auto">
+            <HierarchyTable />
+          </div>
+        )}
+      </main>
+
+      {/* Footer */}
+      <footer className="bg-black/50 backdrop-blur border-t border-purple-500/30 mt-12">
+        <div className="container mx-auto px-4 py-6 text-center text-gray-400 text-sm">
+          <p>⚛️ Planck-Relay-Master v1.0.0 | Inteligência Expandida (I.E.)</p>
+          <p className="text-xs mt-2">
+            Equipe de Ciências de Fronteira • Missão Yluthoor / Atlas
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }

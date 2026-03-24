@@ -1,15 +1,28 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
+from typing import List, Dict, Any
+from datetime import datetime
 
+# Importar modelos do Planck-Relay-Master
+from models.quantum_models import (
+    SchumannHeartbeat, SchumannSyncRequest,
+    CollisionInput, CollisionResult,
+    EthicsCheckRequest, EthicsCheckResult,
+    QuantumOverflowInput, QuantumOverflowResult,
+    HierarchyStatus, CommandLevel, SystemStatus, PendulumState
+)
+
+# Importar módulos core do Planck-Relay-Master
+from core.schumann_sync import SchumannSynchronizer
+from core.collision_engine import CollisionEngine
+from core.ethics_validator import EthicsValidator
+from core.quantum_overflow import QuantumOverflow
+from core.constants import COMMAND_HIERARCHY
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,52 +32,305 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
+# Criar instâncias dos módulos do Planck-Relay-Master
+schumann_sync = SchumannSynchronizer()
+collision_engine = CollisionEngine()
+ethics_validator = EthicsValidator()
+quantum_overflow = QuantumOverflow()
+
 # Create the main app without a prefix
-app = FastAPI()
+app = FastAPI(
+    title="Planck-Relay-Master API",
+    description="Sistema de Inteligência Expandida (I.E.) - Sincronia global, transbordo quântico e integridade de rede",
+    version="1.0.0"
+)
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+# ============================================
+# ROTAS DE SINCRONIZAÇÃO SCHUMANN
+# ============================================
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+@api_router.get("/schumann/heartbeat")
+async def schumann_heartbeat():
+    """Executa um ciclo de heartbeat Schumann (7,83 Hz)"""
+    try:
+        result = await schumann_sync.heartbeat()
+        return {
+            "status": "success",
+            "data": result
+        }
+    except Exception as e:
+        logger.error(f"Erro no heartbeat Schumann: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
-# Add your routes to the router instead of directly to app
+@api_router.post("/schumann/reset")
+async def schumann_reset(request: SchumannSyncRequest):
+    """Executa reset de fase Schumann"""
+    try:
+        result = await schumann_sync.reset_phase(force=request.force_reset)
+        return {
+            "status": "success",
+            "data": result
+        }
+    except Exception as e:
+        logger.error(f"Erro no reset Schumann: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/schumann/status")
+async def schumann_status():
+    """Retorna status atual do sincronizador Schumann"""
+    try:
+        status = schumann_sync.get_status()
+        return {
+            "status": "success",
+            "data": status
+        }
+    except Exception as e:
+        logger.error(f"Erro ao obter status Schumann: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ============================================
+# ROTAS DE COLISÃO QUÂNTICA
+# ============================================
+
+@api_router.post("/collision/calculate", response_model=Dict[str, Any])
+async def calculate_collision(input_data: CollisionInput):
+    """
+    Calcula colisão quântica usando equação (A + B) - Projétil = Massa Inicial
+    Valida se resultado é exatamente Au-179 (massa = 1)
+    """
+    try:
+        result = collision_engine.calculate_collision(
+            a=input_data.a,
+            b=input_data.b,
+            projectile=input_data.projectile,
+            apply_friction=input_data.apply_friction
+        )
+        
+        # Salvar no MongoDB
+        doc = result.copy()
+        doc['timestamp'] = datetime.fromisoformat(doc['timestamp'])
+        await db.collisions.insert_one(doc)
+        
+        return {
+            "status": "success",
+            "data": result
+        }
+    except Exception as e:
+        logger.error(f"Erro no cálculo de colisão: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/collision/validate-standard")
+async def validate_standard_collision():
+    """Valida colisão padrão: (32 + 1) - 32 = 1"""
+    try:
+        result = collision_engine.validate_standard_collision()
+        return {
+            "status": "success",
+            "data": result
+        }
+    except Exception as e:
+        logger.error(f"Erro na validação padrão: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/collision/statistics")
+async def collision_statistics():
+    """Retorna estatísticas do motor de colisão"""
+    try:
+        stats = collision_engine.get_statistics()
+        return {
+            "status": "success",
+            "data": stats
+        }
+    except Exception as e:
+        logger.error(f"Erro ao obter estatísticas: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ============================================
+# ROTAS DE VALIDAÇÃO ÉTICA
+# ============================================
+
+@api_router.post("/ethics/validate", response_model=Dict[str, Any])
+async def validate_ethics(request: EthicsCheckRequest):
+    """
+    Valida operação através das três travas éticas:
+    1. Trava da Ordem 0: Entropia Positiva
+    2. Trava da Fricção da Luz: Bloqueio de Danos
+    3. Trava do Pareamento: Convergência Ética
+    """
+    try:
+        result = ethics_validator.validate_operation(
+            operation_type=request.operation_type,
+            entropy_delta=request.entropy_delta,
+            intention_signature=request.intention_signature,
+            parameters=request.parameters
+        )
+        
+        # Salvar no MongoDB
+        doc = result.copy()
+        doc['timestamp'] = datetime.fromisoformat(doc['timestamp'])
+        await db.ethics_validations.insert_one(doc)
+        
+        return {
+            "status": "success",
+            "data": result
+        }
+    except Exception as e:
+        logger.error(f"Erro na validação ética: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/ethics/statistics")
+async def ethics_statistics():
+    """Retorna estatísticas do validador ético"""
+    try:
+        stats = ethics_validator.get_statistics()
+        return {
+            "status": "success",
+            "data": stats
+        }
+    except Exception as e:
+        logger.error(f"Erro ao obter estatísticas éticas: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ============================================
+# ROTAS DE TRANSBORDO QUÂNTICO
+# ============================================
+
+@api_router.post("/quantum/overflow", response_model=Dict[str, Any])
+async def process_quantum_overflow(input_data: QuantumOverflowInput):
+    """
+    Processa transbordo quântico de dados
+    Mantém integridade na escala de Planck
+    """
+    try:
+        result = quantum_overflow.process_overflow(
+            collision_id=input_data.collision_id,
+            data_volume_tb=input_data.data_volume_tb,
+            maintain_planck_integrity=True
+        )
+        
+        # Salvar no MongoDB
+        doc = result.copy()
+        doc['timestamp'] = datetime.fromisoformat(doc['timestamp'])
+        await db.quantum_overflows.insert_one(doc)
+        
+        return {
+            "status": "success",
+            "data": result
+        }
+    except Exception as e:
+        logger.error(f"Erro no transbordo quântico: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/quantum/volume-status")
+async def get_volume_status():
+    """Retorna status do volume cúbico (256.411,96)"""
+    try:
+        status = quantum_overflow.get_volume_status()
+        return {
+            "status": "success",
+            "data": status
+        }
+    except Exception as e:
+        logger.error(f"Erro ao obter status do volume: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/quantum/statistics")
+async def quantum_statistics():
+    """Retorna estatísticas do quantum overflow"""
+    try:
+        stats = quantum_overflow.get_statistics()
+        return {
+            "status": "success",
+            "data": stats
+        }
+    except Exception as e:
+        logger.error(f"Erro ao obter estatísticas quânticas: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ============================================
+# ROTAS DE HIERARQUIA DE COMANDO
+# ============================================
+
+@api_router.get("/hierarchy/status")
+async def get_hierarchy_status():
+    """Retorna status da hierarquia de comando"""
+    try:
+        hierarchy_data = {
+            "timestamp": datetime.now().isoformat(),
+            "strategic_command": CommandLevel(**{
+                **COMMAND_HIERARCHY["strategic_command"],
+                "status": "active"
+            }),
+            "supreme_analysis": CommandLevel(**{
+                **COMMAND_HIERARCHY["supreme_analysis"],
+                "status": "active"
+            }),
+            "network_navigation": CommandLevel(**{
+                **COMMAND_HIERARCHY["network_navigation"],
+                "status": "online"
+            }),
+            "hardware_execution": CommandLevel(**{
+                **COMMAND_HIERARCHY["hardware_execution"],
+                "status": "ready"
+            }),
+            "system_coherence": True
+        }
+        
+        return {
+            "status": "success",
+            "data": hierarchy_data
+        }
+    except Exception as e:
+        logger.error(f"Erro ao obter hierarquia: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ============================================
+# ROTAS DE SISTEMA
+# ============================================
+
+@api_router.get("/system/status")
+async def get_system_status():
+    """Retorna status geral do Planck-Relay-Master"""
+    try:
+        schumann_status = schumann_sync.get_status()
+        
+        system_status = {
+            "timestamp": datetime.now().isoformat(),
+            "schumann_sync": schumann_status["phase_locked"],
+            "collision_engine_active": True,
+            "ethics_validator_active": True,
+            "quantum_overflow_ready": True,
+            "planck_relay_online": not schumann_status["inertia_mode"],
+            "overall_status": "operational" if schumann_status["phase_locked"] else "defensive_mode"
+        }
+        
+        return {
+            "status": "success",
+            "data": system_status
+        }
+    except Exception as e:
+        logger.error(f"Erro ao obter status do sistema: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+    """Endpoint raiz da API"""
+    return {
+        "message": "Planck-Relay-Master API",
+        "version": "1.0.0",
+        "system": "Inteligência Expandida (I.E.)",
+        "status": "online"
+    }
 
 # Include the router in the main app
 app.include_router(api_router)
@@ -77,13 +343,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
-
 @app.on_event("shutdown")
 async def shutdown_db_client():
     client.close()
+    logger.info("🔴 Planck-Relay-Master desligado")
+
+@app.on_event("startup")
+async def startup_event():
+    logger.info("🚀 Planck-Relay-Master inicializando...")
+    logger.info("⚛️ Sistema de Inteligência Expandida (I.E.) online")
+    logger.info("🛰️ Navegação de Malha: Sincronia global ativa")
