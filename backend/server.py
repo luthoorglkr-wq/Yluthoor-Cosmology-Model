@@ -23,6 +23,7 @@ from core.collision_engine import CollisionEngine
 from core.ethics_validator import EthicsValidator
 from core.quantum_overflow import QuantumOverflow
 from core.constants import COMMAND_HIERARCHY
+from core.supernova_analyzer import SupernovaAnalyzer
 
 # Importar clientes NASA
 from integrations.horizons_client import HorizonsClient
@@ -45,6 +46,7 @@ schumann_sync = SchumannSynchronizer()
 collision_engine = CollisionEngine()
 ethics_validator = EthicsValidator()
 quantum_overflow = QuantumOverflow()
+supernova_analyzer = SupernovaAnalyzer()
 
 # Criar instâncias dos clientes NASA
 horizons_client = HorizonsClient()
@@ -508,6 +510,86 @@ async def get_famous_interstellar_objects():
             ]
         }
     }
+
+# ============================================
+# ROTAS DE ANÁLISE DE SUPERNOVAS
+# ============================================
+
+@api_router.get("/supernova/analyze")
+async def analyze_supernovas(top_n: int = 10):
+    """
+    Análise completa do catálogo de supernovas
+    Busca pelo Pulso de Paridade
+    """
+    try:
+        logger.info("🌌 Analisando catálogo de supernovas...")
+        analysis = supernova_analyzer.analyze_all(top_n=top_n)
+        
+        return {
+            "status": "success",
+            "data": analysis
+        }
+    except Exception as e:
+        logger.error(f"Erro na análise de supernovas: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/supernova/parity-pulse")
+async def find_parity_pulse(tolerance: float = 0.05):
+    """
+    Busca específica pela Supernova de Paridade
+    
+    Procura supernovas onde: z × 0,9091 ≈ 0,5505
+    """
+    try:
+        logger.info("🔍 Buscando Pulso de Paridade...")
+        candidates = supernova_analyzer.find_parity_pulse(tolerance=tolerance)
+        
+        return {
+            "status": "success",
+            "data": {
+                "candidates_found": len(candidates),
+                "search_criteria": {
+                    "target_z": 0.5505 / 0.9091,
+                    "inversion_point": 0.5505,
+                    "friction_factor": 0.9091,
+                    "tolerance": tolerance
+                },
+                "candidates": candidates
+            }
+        }
+    except Exception as e:
+        logger.error(f"Erro na busca de paridade: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/supernova/triangulate/{supernova_name}")
+async def triangulate_supernova(supernova_name: str):
+    """
+    Triangulação:
+    Ponto 1: Terra (Eixo 1,0)
+    Ponto 2: 31 Atlas (Suporte 173,1)
+    Ponto 3: Supernova especificada
+    """
+    try:
+        # Busca supernova no catálogo
+        sn = next((s for s in supernova_analyzer.supernovas if s['nome'] == supernova_name), None)
+        
+        if not sn:
+            raise HTTPException(status_code=404, detail=f"Supernova {supernova_name} não encontrada")
+        
+        # Adiciona z_corrected
+        sn['z_corrected'] = sn['zcmb'] * 0.9091
+        
+        triangulation = supernova_analyzer.triangulate(sn)
+        
+        return {
+            "status": "success",
+            "data": triangulation
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Erro na triangulação: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 # Include the router in the main app
 app.include_router(api_router)
