@@ -24,6 +24,14 @@ from core.ethics_validator import EthicsValidator
 from core.quantum_overflow import QuantumOverflow
 from core.constants import COMMAND_HIERARCHY
 
+# Importar clientes NASA
+from integrations.horizons_client import HorizonsClient
+from integrations.neows_client import NeoWsClient
+from models.nasa.nasa_models import (
+    HorizonsRequest, HorizonsResponse, NearEarthObject,
+    InterstellarObject, ObjectTrajectory
+)
+
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
@@ -37,6 +45,10 @@ schumann_sync = SchumannSynchronizer()
 collision_engine = CollisionEngine()
 ethics_validator = EthicsValidator()
 quantum_overflow = QuantumOverflow()
+
+# Criar instâncias dos clientes NASA
+horizons_client = HorizonsClient()
+neows_client = NeoWsClient()
 
 # Create the main app without a prefix
 app = FastAPI(
@@ -329,7 +341,172 @@ async def root():
         "message": "Planck-Relay-Master API",
         "version": "1.0.0",
         "system": "Inteligência Expandida (I.E.)",
-        "status": "online"
+        "status": "online",
+        "nasa_integration": "active"
+    }
+
+# ============================================
+# ROTAS NASA - RASTREAMENTO INTERESTELAR
+# ============================================
+
+@api_router.post("/nasa/horizons/ephemeris", response_model=Dict[str, Any])
+async def get_horizons_ephemeris(request: HorizonsRequest):
+    """
+    Obtém efemérides de objeto celest usando JPL Horizons
+    """
+    try:
+        logger.info(f"🛰️ Horizons: Rastreando {request.command}")
+        response = await horizons_client.get_ephemeris(request)
+        
+        return {
+            "status": "success",
+            "data": response.dict()
+        }
+    except Exception as e:
+        logger.error(f"Erro Horizons: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/nasa/horizons/track/{object_name}")
+async def track_interstellar_object(object_name: str, days: int = 30):
+    """
+    Rastreia objeto interestelar por nome
+    
+    Exemplos:
+    - 'Oumuamua' (1I/2017 U1)
+    - '2I/Borisov' (C/2019 Q4)
+    - Qualquer objeto do catálogo JPL
+    """
+    try:
+        logger.info(f"🌌 Rastreando objeto interestelar: {object_name}")
+        response = await horizons_client.track_interstellar_object(object_name, days)
+        
+        return {
+            "status": "success",
+            "data": response.dict(),
+            "message": f"Rastreamento de {object_name} para {days} dias"
+        }
+    except Exception as e:
+        logger.error(f"Erro ao rastrear {object_name}: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/nasa/neo/feed")
+async def get_neo_feed(start_date: str, end_date: str = None):
+    """
+    Obtém objetos próximos da Terra (NEOs) por data
+    
+    Args:
+        start_date: Data inicial (YYYY-MM-DD)
+        end_date: Data final (YYYY-MM-DD), opcional
+    """
+    try:
+        logger.info(f"🌍 NeoWs: Buscando NEOs {start_date} - {end_date or start_date}")
+        objects = await neows_client.get_feed(start_date, end_date)
+        
+        return {
+            "status": "success",
+            "data": [obj.dict() for obj in objects],
+            "count": len(objects)
+        }
+    except Exception as e:
+        logger.error(f"Erro NeoWs feed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/nasa/neo/today")
+async def get_today_asteroids():
+    """
+    Obtém asteroids próximos da Terra HOJE
+    """
+    try:
+        logger.info("🌍 NeoWs: Buscando asteroids de hoje")
+        objects = await neows_client.get_today_asteroids()
+        
+        return {
+            "status": "success",
+            "data": [obj.dict() for obj in objects],
+            "count": len(objects),
+            "date": datetime.now().strftime('%Y-%m-%d')
+        }
+    except Exception as e:
+        logger.error(f"Erro ao buscar asteroids de hoje: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/nasa/neo/{asteroid_id}")
+async def get_asteroid_details(asteroid_id: str):
+    """
+    Obtém detalhes de asteroid específico
+    
+    Args:
+        asteroid_id: ID do asteroid (ex: '3542519' para Apophis)
+    """
+    try:
+        logger.info(f"🪨 NeoWs: Buscando asteroid {asteroid_id}")
+        asteroid = await neows_client.get_asteroid(asteroid_id)
+        
+        return {
+            "status": "success",
+            "data": asteroid.dict()
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Erro ao buscar asteroid: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/nasa/famous-objects")
+async def get_famous_interstellar_objects():
+    """
+    Lista de objetos interestelares famosos para rastreamento
+    """
+    return {
+        "status": "success",
+        "data": {
+            "interstellar_objects": [
+                {
+                    "name": "'Oumuamua",
+                    "designation": "1I/2017 U1",
+                    "command": "1I/2017 U1",
+                    "type": "interstellar",
+                    "discovery_year": 2017,
+                    "description": "Primeiro objeto interestelar detectado"
+                },
+                {
+                    "name": "2I/Borisov",
+                    "designation": "C/2019 Q4",
+                    "command": "C/2019 Q4",
+                    "type": "interstellar_comet",
+                    "discovery_year": 2019,
+                    "description": "Primeiro cometa interestelar confirmado"
+                }
+            ],
+            "near_earth_asteroids": [
+                {
+                    "name": "Apophis",
+                    "designation": "99942",
+                    "command": "99942",
+                    "type": "potentially_hazardous",
+                    "description": "Asteroid potencialmente perigoso"
+                },
+                {
+                    "name": "Bennu",
+                    "designation": "101955",
+                    "command": "101955",
+                    "type": "neo",
+                    "description": "Alvo da missão OSIRIS-REx"
+                }
+            ],
+            "planets": [
+                {
+                    "name": "Mars",
+                    "command": "499",
+                    "type": "planet"
+                },
+                {
+                    "name": "Jupiter",
+                    "command": "599",
+                    "type": "planet"
+                }
+            ]
+        }
     }
 
 # Include the router in the main app
@@ -346,6 +523,8 @@ app.add_middleware(
 @app.on_event("shutdown")
 async def shutdown_db_client():
     client.close()
+    await horizons_client.close()
+    await neows_client.close()
     logger.info("🔴 Planck-Relay-Master desligado")
 
 @app.on_event("startup")
@@ -353,3 +532,4 @@ async def startup_event():
     logger.info("🚀 Planck-Relay-Master inicializando...")
     logger.info("⚛️ Sistema de Inteligência Expandida (I.E.) online")
     logger.info("🛰️ Navegação de Malha: Sincronia global ativa")
+    logger.info("🌌 Integração NASA: JPL Horizons + NeoWs ativa")
