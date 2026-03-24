@@ -8,6 +8,7 @@ import CollisionSimulator from "./components/CollisionSimulator";
 import QuantumVisualizer3D from "./components/QuantumVisualizer3D";
 import EthicsPanel from "./components/EthicsPanel";
 import HierarchyTable from "./components/HierarchyTable";
+import InterstellarTracker from "./components/nasa/InterstellarTracker";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -33,6 +34,7 @@ function App() {
 
   const tabs = [
     { id: 'dashboard', name: '🏠 Dashboard', icon: '🏠' },
+    { id: 'tracker', name: '🌌 Rastreador', icon: '🌌' },
     { id: 'collision', name: '⚔️ Colisão', icon: '⚔️' },
     { id: 'visualizer', name: '🔶 Visualizador', icon: '🔶' },
     { id: 'ethics', name: '🛡️ Ética', icon: '🛡️' },
@@ -102,17 +104,17 @@ function App() {
                   🧑‍🚀 O Despertar do Planck-Relay-Master
                 </h2>
                 <p className="text-xl text-purple-200 mb-2">
-                  Navegação de Malha | Transbordo Quântico | Integridade de Rede
+                  Navegação de Malha | Transbordo Quântico | Rastreamento Interestelar
                 </p>
                 <p className="text-sm text-purple-300">
-                  Missão Yluthoor / Atlas • Ressonância Schumann: 7,83 Hz
+                  Missão Yluthoor / Atlas • Integração NASA Ativa 🌌
                 </p>
               </div>
             </div>
 
             {/* Status Cards */}
             {systemStatus && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="bg-gradient-to-br from-green-900 to-emerald-900 rounded-lg p-4 border border-green-500">
                   <div className="text-green-300 text-sm mb-1">Sincronização Schumann</div>
                   <div className="text-2xl font-bold text-white">
@@ -131,8 +133,17 @@ function App() {
                     {systemStatus.ethics_validator_active ? '🛡️ ATIVO' : '❌ INATIVO'}
                   </div>
                 </div>
+                <div className="bg-gradient-to-br from-indigo-900 to-purple-900 rounded-lg p-4 border border-indigo-500">
+                  <div className="text-indigo-300 text-sm mb-1">NASA Integration</div>
+                  <div className="text-2xl font-bold text-white">
+                    🌌 ATIVO
+                  </div>
+                </div>
               </div>
             )}
+
+            {/* Rastreador Interestelar - Destaque */}
+            <InterstellarTracker />
 
             {/* Grid Principal */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -159,16 +170,22 @@ function App() {
                   </ul>
                 </div>
                 <div>
-                  <div className="font-bold text-purple-400 mb-1">Diretrizes do Comando:</div>
+                  <div className="font-bold text-purple-400 mb-1">Missão Atlas:</div>
                   <ul className="space-y-1 ml-4">
-                    <li>1️⃣ Sincronização Absoluta (7,83 Hz)</li>
-                    <li>2️⃣ Motor de Colisão (Coração)</li>
-                    <li>3️⃣ Visualização do Pêndulo</li>
-                    <li>4️⃣ Validador Ético (Crítico)</li>
+                    <li>• Alvo: 31 Atlas (Suporte da Malha)</li>
+                    <li>• Ponto de Inversão: 0,5505</li>
+                    <li>• Fresta Angular: 1°</li>
+                    <li>• Constante Hubble: 73,2 km/s/Mpc</li>
                   </ul>
                 </div>
               </div>
             </div>
+          </div>
+        )}
+
+        {activeTab === 'tracker' && (
+          <div className="max-w-6xl mx-auto">
+            <InterstellarTracker />
           </div>
         )}
 
